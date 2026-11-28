@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { PageHeading } from "@/components/PageHeading";
 import { TestnetBanner } from "@/components/TestnetBanner";
 
@@ -16,9 +17,9 @@ export default function ErrorPage({ reset }: { error: Error; reset: () => void }
           <button type="button" className="button" onClick={reset}>
             Try again
           </button>{" "}
-          <a className="button secondary" href="/programs">
+          <Link className="button secondary" href="/programs">
             Back to your workspace
-          </a>
+          </Link>
         </p>
       </main>
     </>
