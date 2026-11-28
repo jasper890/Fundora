@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loginAs } from "./helpers";
+import { DEMO_PASSWORD, loginAs } from "./helpers";
 
 test("concurrent login failures cannot bypass the throttle with forwarded IP headers", async ({ page }) => {
   await page.goto("/");
@@ -53,4 +53,15 @@ test("staff-only account has no award or evidence authority", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Administrator workspace" })).toBeVisible();
   const unaffiliated = await page.request.get(`/api/v1/evidence/${crypto.randomUUID()}/download`);
   expect(unaffiliated.status()).toBe(404);
+});
+
+test("a role door refuses an account that does not hold that role", async ({ page }) => {
+  await page.goto("/login/sponsor");
+  await page.getByLabel("Username").fill("demo-recipient-09");
+  await page.getByLabel("Password").fill(DEMO_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText(/not provisioned as a Sponsor/)).toBeVisible();
+  await expect(page).toHaveURL(/\/login\/sponsor/);
+  expect((await (await page.request.get("/api/v1/session")).json()).authenticated).toBe(false);
+  await loginAs(page, "recipient", "demo-recipient-09");
 });
