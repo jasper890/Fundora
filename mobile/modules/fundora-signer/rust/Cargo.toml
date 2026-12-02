@@ -3,7 +3,7 @@ name = "fundora_signer"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Testnet-only Stellar signer for the Fundora phone wallet (ADR-0003)."
+description = "Testnet-only Stellar signer for the Fundora phone wallet (ADR-0003, ADR-0004)."
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -14,8 +14,13 @@ opt-level = "z"
 strip = true
 
 [dependencies]
+base64 = "0.22.1"
+bip39 = "3.0.0"
 ed25519-dalek = "3.0.0"
 getrandom = "0.4.3"
+hmac = "0.13.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 sha2 = "0.11.1"
 stellar-strkey = "1.0.0"
 stellar-xdr = { version = "30.0.0", default-features = false, features = ["std", "base64"] }

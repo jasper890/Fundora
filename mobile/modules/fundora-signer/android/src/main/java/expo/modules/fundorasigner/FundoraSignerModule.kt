@@ -10,13 +10,13 @@ object RustSigner {
   }
 
   external fun generate(): String
+  external fun restore(words: String): String
   external fun publicKey(secret: String): String
+  external fun signMessage(message: String, secret: String): String
   external fun signAwardCall(
     envelope: String,
-    passphrase: String,
-    signer: String,
-    action: String,
-    maxFee: String,
+    previewJson: String,
+    wasmHash: String,
     nowSeconds: Double,
     secret: String,
   ): String
@@ -28,11 +28,15 @@ class FundoraSignerModule : Module() {
 
     Function("generate") { RustSigner.generate() }
 
+    Function("restore") { words: String -> RustSigner.restore(words) }
+
     Function("publicKey") { secret: String -> RustSigner.publicKey(secret) }
 
+    Function("signMessage") { message: String, secret: String -> RustSigner.signMessage(message, secret) }
+
     Function("signAwardCall") {
-        envelope: String, passphrase: String, signer: String, action: String, maxFee: String, nowSeconds: Double, secret: String ->
-      RustSigner.signAwardCall(envelope, passphrase, signer, action, maxFee, nowSeconds, secret)
+        envelope: String, previewJson: String, wasmHash: String, nowSeconds: Double, secret: String ->
+      RustSigner.signAwardCall(envelope, previewJson, wasmHash, nowSeconds, secret)
     }
   }
 }
