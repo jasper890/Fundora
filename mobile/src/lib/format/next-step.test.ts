@@ -94,5 +94,34 @@ test('verifiers review until the review deadline; sponsors release payment until
   expect(nextStep(verifier, at(deadlines.review) + 1)).toEqual({ text: 'The review deadline has passed.', action: null });
   const approved: Award = { ...base, deadlines, status: 'APPROVED', my_roles: ['SPONSOR'] };
   expect(nextStep(approved, before)).toMatchObject({ action: 'sign', sign: 'PAY' });
-  expect(nextStep(approved, at(deadlines.payout) + 1).action).toBe('web');
+  expect(nextStep(approved, at(deadlines.payout) + 1).action).toBe('refund');
+});
+
+test('the sponsor signs deploy, fund and cancel on the phone; an unknown contract build deploys on the web', () => {
+  const sponsor: Award = { ...base, deadlines, status: 'CREATED', my_roles: ['SPONSOR'] };
+  const draft = { ...sponsor, last_confirmed_ledger: null };
+  expect(nextStep(draft, before, true)).toMatchObject({ action: 'sign', sign: 'DEPLOY' });
+  expect(nextStep(draft, before, false).action).toBe('web');
+  // An open deployment is finished, never prepared twice.
+  expect(nextStep({ ...draft, unresolved_operation: true, my_open_operation: true }, before, true)).toEqual({
+    text: 'Your transaction is not confirmed yet. Check it before starting another.',
+    action: 'sign',
+  });
+  expect(nextStep(sponsor, before)).toMatchObject({ action: 'sign', sign: 'FUND' });
+  expect(nextStep(sponsor, at(deadlines.claim) + 1)).toMatchObject({ action: 'sign', sign: 'CANCEL' });
+});
+
+test('after the payout deadline the sponsor can refund even with a hold, but not over an open transaction', () => {
+  const held: Award = { ...base, deadlines, status: 'SUBMITTED', verifier_hold: true, my_roles: ['SPONSOR'] };
+  expect(nextStep(held, before).action).toBe('holds');
+  expect(nextStep(held, at(deadlines.payout) + 1).action).toBe('refund');
+  expect(nextStep({ ...held, unresolved_operation: true, my_open_operation: false }, at(deadlines.payout) + 1).action).toBe(
+    'holds',
+  );
+});
+
+test('a verifier can reopen a rejection until the review deadline', () => {
+  const rejected: Award = { ...base, deadlines, status: 'REJECTED', my_roles: ['VERIFIER'] };
+  expect(nextStep(rejected, before)).toMatchObject({ action: 'sign', sign: 'REOPEN' });
+  expect(nextStep(rejected, at(deadlines.review) + 1).action).toBeNull();
 });

@@ -3,8 +3,8 @@ import * as Notifications from 'expo-notifications';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { api, setUnauthorizedHandler } from '@/lib/api/client';
-import { loginSchema, sessionSchema, type SessionInfo } from '@/lib/api/schemas';
-import { clearTokens, getAccessToken, saveTokens } from '@/lib/auth/session';
+import { anyOk, loginSchema, sessionSchema, type SessionInfo } from '@/lib/api/schemas';
+import { clearTokens, getAccessToken, saveTokens, type Tokens } from '@/lib/auth/session';
 import { clearAllLocalEvidence } from '@/lib/evidence/drafts';
 
 type SignInResult = 'ok' | 'password-change-required';
@@ -13,6 +13,10 @@ type SessionState = {
   status: 'loading' | 'signed-out' | 'signed-in';
   user: SessionInfo | null;
   signIn: (username: string, password: string) => Promise<SignInResult>;
+  /** Start a session from tokens the server issued (invite redemption). */
+  adopt: (tokens: Tokens) => Promise<void>;
+  /** Re-read memberships after joining or being enabled. */
+  reload: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -40,6 +44,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   /** Explicit sign-out also wipes drafts, viewed evidence and reminders from this phone. */
   const signOut = useCallback(async () => {
+    // Revoke this phone's session on the server; sign out here even when that cannot be reached.
+    await api('/api/v1/session/logout', anyOk, { method: 'POST' }).catch(() => undefined);
     await expire();
     clearAllLocalEvidence();
     await Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined);
@@ -80,7 +86,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [loadUser],
   );
 
-  const value = useMemo(() => ({ status, user, signIn, signOut }), [status, user, signIn, signOut]);
+  const adopt = useCallback(
+    async (tokens: Tokens) => {
+      await saveTokens(tokens);
+      await loadUser();
+    },
+    [loadUser],
+  );
+
+  const value = useMemo(
+    () => ({ status, user, signIn, adopt, reload: loadUser, signOut }),
+    [status, user, signIn, adopt, loadUser, signOut],
+  );
   return <SessionContext value={value}>{children}</SessionContext>;
 }
 

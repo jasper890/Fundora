@@ -86,12 +86,15 @@ function RootStack() {
   }
   if (status === 'loading') return null;
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, animation: 'fade_from_bottom' }}>
       <Stack.Protected guard={status === 'signed-in'}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>
       <Stack.Protected guard={status !== 'signed-in'}>
+        <Stack.Screen name="welcome" />
         <Stack.Screen name="sign-in" />
+        <Stack.Screen name="join" />
+        <Stack.Screen name="recover" />
       </Stack.Protected>
     </Stack>
   );
