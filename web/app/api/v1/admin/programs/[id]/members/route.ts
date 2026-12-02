@@ -49,9 +49,9 @@ export async function POST(
           const used = (await tx`
             select exists(
               select 1 from award
-              where sponsor_member_id = ${current.id}
+              where discarded_at is null and (sponsor_member_id = ${current.id}
                  or verifier_member_id = ${current.id}
-                 or recipient_member_id = ${current.id}
+                 or recipient_member_id = ${current.id})
             ) as referenced
           `) as unknown as { referenced: boolean }[];
           if (used[0]?.referenced) throw Object.assign(new Error(), { code: "MEMBER_IN_USE" });

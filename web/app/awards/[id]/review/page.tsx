@@ -34,7 +34,7 @@ export default async function ReviewPage({
         order by revision desc
         limit 1
       ) ev on true
-      where a.id = ${id}
+      where a.id = ${id} and a.discarded_at is null
       limit 1
     `) as unknown as {
       version: number;

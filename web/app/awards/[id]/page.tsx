@@ -76,7 +76,7 @@ async function loadAward(id: string): Promise<(AwardView & {
       select id, revision, digest from evidence_version
       where award_id = a.id and purged_at is null order by revision desc limit 1
     ) ev on true
-    where a.id = ${id}
+    where a.id = ${id} and a.discarded_at is null
     limit 1
   `) as unknown as Record<string, unknown>[];
   const row = rows[0];

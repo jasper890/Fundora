@@ -1,3 +1,4 @@
+import { Asset } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import { ChainError, NETWORK_PASSPHRASE, ROLES } from "@/lib/chain/constants";
 import { classifyPreparationReplay, type PreparationRequest } from "@/lib/chain/preparation";
@@ -357,7 +358,7 @@ export async function POST(
       where a.id = ${id} limit 1
     `) as unknown as AwardRow[];
     const row = rows[0];
-    if (!row) return jsonError("NOT_FOUND", 404);
+    if (!row || row.discarded_at) return jsonError("NOT_FOUND", 404);
     const initialActor = getActor(row, appUser, resolvedAction);
     validateLocalCommitment(resolvedAction, row);
 
@@ -440,7 +441,8 @@ export async function POST(
         where a.id = ${id} limit 1
       `) as unknown as AwardRow[];
       const current = lockedRows[0];
-      if (!current) throw new ChainError("NOT_FOUND", 404);
+      // Re-checked under the lock: the draft may have just been discarded.
+      if (!current || current.discarded_at) throw new ChainError("NOT_FOUND", 404);
       const currentActor = getActor(current, appUser, resolvedAction);
       validateLocalCommitment(resolvedAction, current);
 
@@ -550,7 +552,24 @@ export async function POST(
       `;
       throw new ChainError("PREPARATION_EXPIRED", 409);
     }
+    const deploy = resolvedAction === "DEPLOY" ? binding.manifest : null;
     const preview = {
+      // What the phone signer checks the envelope against (docs/mobile/REDESIGN_PLAN.md, Interface 1).
+      ...(resolvedAction === "DEPLOY" ? {} : { contract_id: text(reservedRow.contract_id) }),
+      ...(resolvedAction === "SET_HOLD" ? { held: (parsed.data.params as { held?: unknown }).held === true } : {}),
+      ...(resolvedAction === "FUND" || deploy ? { token_id: Asset.native().contractId(NETWORK_PASSPHRASE) } : {}),
+      ...(deploy
+        ? {
+            deploy: {
+              wasm_hash: process.env.STELLAR_WASM_HASH?.toLowerCase() || null,
+              recipient: text(deploy.recipient),
+              verifier: text(deploy.verifier),
+              claim_deadline: String(deploy.claim_deadline),
+              review_deadline: String(deploy.review_deadline),
+              payout_deadline: String(deploy.payout_deadline),
+            },
+          }
+        : {}),
       action: resolvedAction,
       network: "TESTNET",
       network_passphrase: NETWORK_PASSPHRASE,
@@ -562,7 +581,9 @@ export async function POST(
       asset: "Testnet XLM",
       amount_base_units: String(reservedRow.base_units ?? 200000000),
       maximum_fee_base_units: String(envelope.fee),
-      expected_version: parsed.data.expected_version ?? null,
+      expected_version: resolvedAction === "DEPLOY"
+        ? null
+        : parsed.data.expected_version ?? String(snapshot.version),
       mode,
       note: mode === "live"
         ? "Live Testnet preview — Freighter must sign this exact envelope."

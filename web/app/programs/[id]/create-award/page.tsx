@@ -30,7 +30,7 @@ export default async function CreateAwardPage({
       where u.is_active = true
         and not exists (
           select 1 from program_member pm
-          join award a on a.recipient_member_id = pm.id
+          join award a on a.recipient_member_id = pm.id and a.discarded_at is null
           where pm.program_id = ${id}
             and pm.user_id = u.id
             and pm.role = 'RECIPIENT'

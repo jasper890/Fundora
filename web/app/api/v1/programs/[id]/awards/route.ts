@@ -2,7 +2,7 @@ import { z } from "zod";
 import { sql } from "@/lib/db";
 import { jsonError, jsonOk, requireSameOrigin } from "@/lib/http";
 import { loadAppUserByAuthId } from "@/lib/awards/queries";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getRequestAuthUser } from "@/lib/supabase/server";
 import { isValidPublicKey } from "@/lib/wallet/validation";
 
 const Body = z
@@ -24,10 +24,7 @@ export async function POST(
     return jsonError("INVALID_WALLET", 400, "Recipient wallet must be a valid Stellar public key.");
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getRequestAuthUser(request);
   if (!user) return jsonError("UNAUTHENTICATED", 401);
   const appUser = await loadAppUserByAuthId(user.id);
   if (!appUser) return jsonError("UNAUTHENTICATED", 401);
@@ -60,7 +57,9 @@ export async function POST(
       }[];
 
       const sponsor = members.find((m) => m.role === "SPONSOR" && m.active);
-      const verifier = members.find((m) => m.role === "VERIFIER" && m.active);
+      // Prefer the program's own verifier; others may have been invited as replacements.
+      const verifiers = members.filter((m) => m.role === "VERIFIER" && m.active);
+      const verifier = verifiers.find((m) => m.user_id === program.verifier_user_id) ?? verifiers[0];
       if (!sponsor || !verifier) {
         throw Object.assign(new Error("INVALID_STATE"), { code: "INVALID_STATE" });
       }
@@ -92,6 +91,7 @@ export async function POST(
         select id from award
         where program_id = ${programId}
           and recipient_member_id = ${recipient!.id}
+          and discarded_at is null
         limit 1
       `) as unknown as { id: string }[];
       if (existing[0]) {
@@ -99,7 +99,7 @@ export async function POST(
       }
 
       const countRows = (await tx`
-        select count(*)::int as count from award where program_id = ${programId}
+        select count(*)::int as count from award where program_id = ${programId} and discarded_at is null
       `) as unknown as { count: number }[];
       if (Number(countRows[0]?.count ?? 0) >= 10) {
         throw Object.assign(new Error("PROGRAM_LIMIT"), { code: "PROGRAM_LIMIT" });

@@ -96,7 +96,7 @@ export async function programCounts(programId: string): Promise<Record<string, n
   const rows = (await db`
     select status, count(*)::int as n
     from award
-    where program_id = ${programId} and last_confirmed_ledger is not null
+    where program_id = ${programId} and last_confirmed_ledger is not null and discarded_at is null
     group by status
   `) as unknown as { status: AwardStatus; n: number }[];
   const counts: Record<string, number> = {

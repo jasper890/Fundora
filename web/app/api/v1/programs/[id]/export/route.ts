@@ -64,7 +64,7 @@ export async function GET(
     from award a
     join program_member sm on sm.id = a.sponsor_member_id
     join program_member vm on vm.id = a.verifier_member_id
-    where a.program_id = ${programId}
+    where a.program_id = ${programId} and a.discarded_at is null
   `) as unknown as Record<string, unknown>[];
 
   const visible = awards.filter((a) =>

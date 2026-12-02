@@ -1,3 +1,4 @@
+import { Asset, Networks } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
@@ -57,6 +58,7 @@ function makeAward(overrides: Record<string, unknown> = {}) {
     id: awardId, program_id: "program-1", contract_id: "C".repeat(56),
     version: 0, status: "CREATED", evidence_revision: 0, evidence_digest: "",
     verifier_sync_required: false, sponsor_hold: false, verifier_hold: false,
+    discarded_at: null,
     base_units: 200000000, deployment_manifest: {},
     requirements_text: "Synthetic community repair completion", requirements_version: 1,
     claim_deadline: new Date(Date.now() + 86_400_000),
@@ -222,6 +224,38 @@ describe("award transaction preparation", () => {
     });
     expect(response.status).toBe(200);
     expect(mocks.livePrepare).toHaveBeenCalledWith(expect.objectContaining({ newVerifierWallet: "GREPLACEMENT" }));
+  });
+
+  it("adds what the phone signer checks to the preview", async () => {
+    const fund = await (await post("FUND", { expected_version: "0", params: {} })).json();
+    expect(fund.preview).toMatchObject({ contract_id: "C".repeat(56), expected_version: "0" });
+    expect(fund.preview.token_id).toBe(Asset.native().contractId(Networks.TESTNET));
+    expect(fund.preview).not.toHaveProperty("deploy");
+    expect(fund.preview).not.toHaveProperty("held");
+
+    Object.assign(mocks.award, makeAward({ status: "FUNDED", version: 1 }));
+    Object.assign(mocks.snapshot, { status: "FUNDED", version: 1 });
+    const hold = await (await post("SET_HOLD", { expected_version: "1", params: { held: true } })).json();
+    expect(hold.preview).toMatchObject({ held: true, expected_version: "1" });
+    expect(hold.preview).not.toHaveProperty("token_id");
+
+    Object.assign(mocks.award, makeAward({ contract_id: null }));
+    const deploy = await (await post("DEPLOY", { params: {} })).json();
+    expect(deploy.preview).not.toHaveProperty("contract_id");
+    expect(deploy.preview.expected_version).toBeNull();
+    expect(deploy.preview.token_id).toBe(fund.preview.token_id);
+    expect(deploy.preview.deploy).toEqual({
+      wasm_hash: process.env.STELLAR_WASM_HASH?.toLowerCase() || null,
+      recipient: "GRECIPIENT", verifier: "GVERIFIER",
+      claim_deadline: expect.stringMatching(/^\d+$/), review_deadline: expect.stringMatching(/^\d+$/),
+      payout_deadline: expect.stringMatching(/^\d+$/),
+    });
+  });
+
+  it("will not prepare for a discarded draft", async () => {
+    Object.assign(mocks.award, makeAward({ discarded_at: new Date() }));
+    expect((await post("FUND", { expected_version: "0", params: {} })).status).toBe(404);
+    expect(mocks.fakePrepare).not.toHaveBeenCalled();
   });
 
   it("blocks payment while local evidence still differs from the confirmed chain commitment", async () => {

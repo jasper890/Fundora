@@ -19,10 +19,13 @@ export async function GET(request: Request) {
     join program p on p.id = pm.program_id
     where pm.user_id = ${profile.id} and pm.active = true
   `) as unknown as { program_id: string; role: string; public_wallet: string; title: string }[];
+  const canCreate = memberships.some((m) => m.role === "SPONSOR") ||
+    (await db`select 1 from sponsor_grant where user_id = ${profile.id}`).length > 0;
   return jsonOk({
     authenticated: true,
     username: profile.username,
     is_staff: profile.is_staff,
+    can_create_program: canCreate,
     memberships,
   });
 }

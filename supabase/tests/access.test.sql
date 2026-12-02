@@ -6,7 +6,8 @@ select plan(7);
 select ok(not exists (
   select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r' and c.relname in
-    ('app_user','program','program_member','award','login_attempt','evidence_version','evidence_file','review_action','chain_operation','chain_observation','evidence_upload_reservation')
+    ('app_user','program','program_member','award','login_attempt','evidence_version','evidence_file','review_action','chain_operation','chain_observation','evidence_upload_reservation',
+     'program_invite','wallet_challenge','sponsor_grant','password_reset_code','support_case')
     and not c.relrowsecurity
 ), 'RLS protects every application table');
 select is((select public from storage.buckets where id = 'evidence'), false, 'Evidence bucket is private');

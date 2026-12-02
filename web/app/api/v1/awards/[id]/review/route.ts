@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sql } from "@/lib/db";
+import { sql, withTransaction } from "@/lib/db";
 import { jsonError, jsonOk, requireSameOrigin } from "@/lib/http";
 import { PermissionDeniedError, requireAwardRole } from "@/lib/permissions";
 import { loadAppUserByAuthId } from "@/lib/awards/queries";
@@ -105,7 +105,8 @@ export async function POST(
       return jsonError("STALE_VERSION", 409, "Award changed. Refresh before reviewing.");
     }
 
-    const inserted = (await db`
+    const inserted = await withTransaction(async (tx) => {
+      const review = (await tx`
       insert into review_action (
         award_id, evidence_id, verifier_id, action, rationale,
         source_check_method, source_confirmed, expected_version, status
@@ -122,6 +123,12 @@ export async function POST(
       )
       returning id, action, status
     `) as unknown as { id: string; action: string; status: string }[];
+      if (parsed.data.action === "DISPUTE") {
+        await tx`insert into support_case (award_id, kind, note, opened_by)
+          values (${id}, 'DISPUTE', ${parsed.data.rationale}, ${appUser.id})`;
+      }
+      return review;
+    });
 
     return jsonOk(
       {

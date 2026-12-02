@@ -83,7 +83,7 @@ export async function listVisibleAwardsForUser(
       order by revision desc
       limit 1
     ) ev on true
-    where (
+    where a.discarded_at is null and (
       (sm.user_id = ${user.id} and sm.role = 'SPONSOR' and sm.active)
       or (vm.user_id = ${user.id} and vm.role = 'VERIFIER' and vm.active and a.verifier_sync_required = false)
       or (rm.user_id = ${user.id} and rm.role = 'RECIPIENT' and rm.active)

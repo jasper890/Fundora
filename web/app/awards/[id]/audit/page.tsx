@@ -36,7 +36,7 @@ export default async function AuditPage({
       join program_member sm on sm.id = a.sponsor_member_id
       join program_member vm on vm.id = a.verifier_member_id
       join program_member rm on rm.id = a.recipient_member_id
-      where a.id = ${id}
+      where a.id = ${id} and a.discarded_at is null
       limit 1
     `) as unknown as Record<string, unknown>[];
     const access = accessRows[0];

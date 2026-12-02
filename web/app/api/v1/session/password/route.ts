@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { loadAppUserByAuthId } from "@/lib/awards/queries";
 import { sql } from "@/lib/db";
-import { jsonError, jsonOk, requireSameOrigin } from "@/lib/http";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { bearerToken, jsonError, jsonOk, requireSameOrigin } from "@/lib/http";
+import { createSupabaseServerClient, createSupabaseTokenClient } from "@/lib/supabase/server";
 
 const Body = z
   .object({
@@ -22,8 +22,9 @@ export async function POST(request: Request) {
     return jsonError("PASSWORD_UNCHANGED", 400, "Choose a different password.");
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const token = bearerToken(request);
+  const supabase = token ? createSupabaseTokenClient() : await createSupabaseServerClient();
+  const { data: { user } } = token ? await supabase.auth.getUser(token) : await supabase.auth.getUser();
   if (!user) return jsonError("UNAUTHENTICATED", 401);
   const profile = await loadAppUserByAuthId(user.id, { allowMustChangePassword: true });
   if (!profile) return jsonError("UNAUTHENTICATED", 401);
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     return jsonError("PASSWORD_REJECTED", 400, "The current password is incorrect or the new password was rejected.");
   }
 
-  const { error: verifyError } = await supabase.auth.signInWithPassword({
+  const { data: verified, error: verifyError } = await supabase.auth.signInWithPassword({
     email: user.email,
     password: parsed.data.current_password,
   });
@@ -54,5 +55,12 @@ export async function POST(request: Request) {
     return jsonError("PROFILE_UPDATE_FAILED", 503, "Password changed, but account setup is still pending. Sign in again and retry.");
   }
 
-  return jsonOk({ password_changed: true });
+  // Changing the password ends the phone's other sessions, so a native caller gets the one that survives.
+  const session = token ? verified.session : null;
+  return jsonOk({
+    password_changed: true,
+    ...(session
+      ? { access_token: session.access_token, refresh_token: session.refresh_token, expires_at: session.expires_at }
+      : {}),
+  });
 }

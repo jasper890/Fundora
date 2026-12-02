@@ -23,7 +23,7 @@ export default async function EvidencePage({
       select rm.user_id, a.evidence_revision, a.verifier_sync_required
       from award a
       join program_member rm on rm.id = a.recipient_member_id
-      where a.id = ${id}
+      where a.id = ${id} and a.discarded_at is null
       limit 1
     `) as unknown as { user_id: string; evidence_revision: number; verifier_sync_required: boolean }[];
     if (!rows[0]) notFound();

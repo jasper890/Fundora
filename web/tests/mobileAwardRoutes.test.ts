@@ -8,10 +8,11 @@ const mocks = vi.hoisted(() => ({
   evidence: vi.fn(),
   context: vi.fn(),
   notes: vi.fn(),
+  candidates: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ getRequestAuthUser: mocks.authUser }));
-vi.mock("@/lib/awards/program", () => ({ loadProgramForUser: mocks.program }));
+vi.mock("@/lib/awards/program", () => ({ loadProgramForUser: mocks.program, loadReplacementVerifierOptions: mocks.candidates }));
 vi.mock("@/lib/awards/queries", async () => {
   const actual = await vi.importActual<typeof import("@/lib/awards/queries")>("@/lib/awards/queries");
   return {
@@ -24,7 +25,12 @@ vi.mock("@/lib/awards/queries", async () => {
   };
 });
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/db", () => ({ sql: () => async () => [{ version: "3" }] }));
+vi.mock("@/lib/db", () => ({
+  sql: () => async () => [{
+    version: "3", contract_id: null, verifier_member_id: "vm",
+    sponsor_username: "sam", verifier_username: "vera", recipient_username: "rex",
+  }],
+}));
 
 import { GET as list } from "@/app/api/v1/awards/route";
 import { GET as detail } from "@/app/api/v1/awards/[id]/route";
@@ -52,6 +58,7 @@ describe("mobile award read routes", () => {
       my_open_operation: true,
       changes_requested: true,
     }]]));
+    mocks.candidates.mockReset().mockResolvedValue([{ id: "m9", username: "nina", wallet: "GNINA" }]);
     mocks.notes.mockReset().mockResolvedValue([{ id: "n1", kind: "REQUEST_CHANGES", note: "Add the sign-in sheet" }]);
   });
 
@@ -91,6 +98,15 @@ describe("mobile award read routes", () => {
     expect(body.program.title).toBe("Cleanup");
     expect(body.evidence).toEqual([]);
     expect(body.award.version).toBe("3");
+    expect(body.award.contract_id).toBeNull();
+    expect(body.award.parties.verifier.username).toBe("vera");
+    // Only the sponsor is offered replacement verifiers.
+    expect(body.award.replacement_candidates).toEqual([]);
+    expect(mocks.candidates).not.toHaveBeenCalled();
+    mocks.appUser.mockResolvedValue({ id: "s1", is_active: true });
+    const asSponsor = await (await detail(req(), ctx("a1"))).json();
+    expect(asSponsor.award.replacement_candidates).toEqual([{ member_id: "m9", username: "nina", public_wallet: "GNINA" }]);
+    mocks.appUser.mockResolvedValue({ id: "r1", is_active: true });
     expect(mocks.notes).toHaveBeenCalledWith("a1", { id: "r1", is_active: true });
     expect(body.notes[0]).toMatchObject({ kind: "REQUEST_CHANGES", note: "Add the sign-in sheet" });
   });

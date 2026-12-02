@@ -74,7 +74,7 @@ export async function GET(
   await reconcileOperation(id);
 
   const fresh = (await db`
-    select id, status, error_code, confirmed_ledger, preview, action, award_id
+    select id, status, error_code, confirmed_ledger, preview, action, award_id, signed_hash, created_at
     from chain_operation
     where id = ${id}
     limit 1
@@ -90,5 +90,8 @@ export async function GET(
     action: current.action,
     award_id: current.award_id,
     preview: current.preview,
+    tx_hash: current.signed_hash || null,
+    ledger: current.confirmed_ledger == null ? null : String(current.confirmed_ledger),
+    created_at: current.created_at,
   });
 }
