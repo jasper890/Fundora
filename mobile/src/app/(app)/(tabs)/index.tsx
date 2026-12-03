@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -15,7 +15,7 @@ import {
   Screen,
 } from '@/components/ui';
 import { useAwards } from '@/hooks/use-awards';
-import { useSession } from '@/hooks/use-session';
+import { homeTab, useSession } from '@/hooks/use-session';
 import type { Award } from '@/lib/api/schemas';
 import { formatTestnetXlm } from '@/lib/format/amount';
 import { awardStatus } from '@/lib/format/status';
@@ -36,6 +36,8 @@ export default function ProjectsScreen() {
   const wallet = useWalletAddress();
   const [balance] = useBalances(wallet.data ? [wallet.data] : []);
 
+  const elsewhere = homeTab(user);
+  if (elsewhere) return <Redirect href={elsewhere} />;
   if (awards.isPending || programs.isPending || !user) return <Loading />;
 
   const refresh = () => {

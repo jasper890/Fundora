@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { Children, isValidElement, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -94,7 +95,8 @@ export function Screen({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.fill, { backgroundColor: theme.background }]}>
+    // Android draws edge to edge, so the keyboard would otherwise cover the fields and the pinned actions.
+    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: theme.background }]}>
       <ScrollView
         style={styles.fill}
         contentInsetAdjustmentBehavior={header ? 'automatic' : 'never'}
@@ -123,7 +125,7 @@ export function Screen({
           {footer}
         </Animated.View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

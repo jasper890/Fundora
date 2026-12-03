@@ -1,22 +1,18 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { TabBar } from '@/components/tab-bar';
-import { useSession } from '@/hooks/use-session';
+import { homeTab, useSession } from '@/hooks/use-session';
 
 export default function TabsLayout() {
   const { user } = useSession();
-  const roles = user?.memberships.map((m) => m.role) ?? [];
-  const isVerifier = roles.includes('VERIFIER');
-  // A verifier-only or staff-only account has no awards of its own: do not show an empty Projects tab.
-  const hasProjects = roles.some((r) => r === 'RECIPIENT' || r === 'SPONSOR') || !!user?.can_create_program;
-  // A protected tab is not a route at all, so the first allowed one opens first.
-  const showProjects = hasProjects || (!isVerifier && !user?.is_staff);
+  const isVerifier = !!user?.memberships.some((m) => m.role === 'VERIFIER');
+  // A verifier-only or staff-only account has no awards of its own. "/" stays a route (removing it let
+  // the navigator open an arbitrary tab): it is left out of the bar and redirects.
+  const hidden = homeTab(user) ? 'index' : undefined;
 
   return (
-    <Tabs screenOptions={{ headerShown: false, animation: 'fade' }} tabBar={(props) => <TabBar {...props} />}>
-      <Tabs.Protected guard={showProjects}>
-        <Tabs.Screen name="index" />
-      </Tabs.Protected>
+    <Tabs screenOptions={{ headerShown: false, animation: 'fade' }} tabBar={(props) => <TabBar {...props} hidden={hidden} />}>
+      <Tabs.Screen name="index" />
       <Tabs.Protected guard={isVerifier}>
         <Tabs.Screen name="reviews" />
       </Tabs.Protected>

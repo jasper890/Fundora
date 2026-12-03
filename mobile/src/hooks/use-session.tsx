@@ -101,6 +101,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <SessionContext value={value}>{children}</SessionContext>;
 }
 
+/** Where a signed-in account starts when it has no projects of its own; null means the Projects tab. */
+export function homeTab(user: SessionInfo | null): '/reviews' | '/staff' | null {
+  const roles = user?.memberships.map((m) => m.role) ?? [];
+  if (roles.includes('RECIPIENT') || roles.includes('SPONSOR') || user?.can_create_program) return null;
+  if (roles.includes('VERIFIER')) return '/reviews';
+  return user?.is_staff ? '/staff' : null;
+}
+
 export function useSession(): SessionState {
   const value = use(SessionContext);
   if (!value) throw new Error('useSession must be used inside SessionProvider');

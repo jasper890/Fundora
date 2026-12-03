@@ -55,7 +55,7 @@ function Item({ name, focused, onPress }: { name: TabName; focused: boolean; onP
   );
 }
 
-export function TabBar({ state, emitter, navigateToTab }: Props) {
+export function TabBar({ state, emitter, navigateToTab, hidden }: Props & { hidden?: TabName }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -64,7 +64,7 @@ export function TabBar({ state, emitter, navigateToTab }: Props) {
       style={[styles.bar, { backgroundColor: theme.surface, borderTopColor: theme.line, paddingBottom: insets.bottom + Spacing.one }]}>
       {state.routes.map((route, index) => {
         const name = route.name as TabName;
-        if (!TABS[name]) return null;
+        if (!TABS[name] || name === hidden) return null;
         const focused = state.index === index;
         return (
           <Item
