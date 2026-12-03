@@ -1,15 +1,13 @@
-import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 
-import { Body, Button, Field, Notice, Screen } from '@/components/ui';
-import { Spacing, useTheme } from '@/constants/theme';
+import { Button, Field, Notice, Screen } from '@/components/ui';
 import { useSession } from '@/hooks/use-session';
 import { config } from '@/lib/config';
+import { AuthBar } from '@/screens/onboarding/auth-bar';
 
 export default function SignInScreen() {
-  const theme = useTheme();
   const { signIn } = useSession();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -32,23 +30,16 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen>
-      <View style={styles.brand}>
-        <Image
-          source={require('@/assets/images/mark.png')}
-          style={styles.mark}
-          contentFit="contain"
-          accessibilityLabel="Fundora"
-        />
-        <View>
-          <Text style={[styles.name, { color: theme.text }]}>Fundora</Text>
-          <Text style={[styles.tagline, { color: theme.textSecondary }]}>Open. Verify. Transact.</Text>
-        </View>
-      </View>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-        Sign in
-      </Text>
-      <Body muted>Use the Fundora account your program administrator gave you.</Body>
+    <Screen
+      top={<AuthBar />}
+      title="Sign in"
+      subtitle="Use your Fundora username and password."
+      footer={
+        <>
+          <Button title="Sign in" onPress={submit} loading={busy} disabled={!username.trim() || !password} />
+          <Button title="Have an invite code? Join" variant="link" onPress={() => router.push('/join')} />
+        </>
+      }>
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {needsSetup ? (
         <>
@@ -82,15 +73,7 @@ export default function SignInScreen() {
         returnKeyType="go"
         onSubmitEditing={() => username.trim() && password && !busy && submit()}
       />
-      <Button title="Sign in" onPress={submit} loading={busy} disabled={!username.trim() || !password} />
+      <Button title="Forgot password?" variant="link" onPress={() => router.push('/recover')} />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginTop: Spacing.five },
-  mark: { width: 56, height: 46 },
-  name: { fontSize: 22, fontWeight: '700' },
-  tagline: { fontSize: 14 },
-  title: { fontSize: 28, fontWeight: '700', marginTop: Spacing.four },
-});

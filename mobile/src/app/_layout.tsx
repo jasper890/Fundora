@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
@@ -13,6 +14,9 @@ import { ApiError } from '@/lib/api/client';
 import { configError } from '@/lib/config';
 
 SplashScreen.preventAutoHideAsync();
+
+// Signed out, "/" is protected: without an anchor the router lands on the first route by name (join).
+export const unstable_settings = { anchor: 'welcome' };
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -54,6 +58,8 @@ export default function RootLayout() {
         <SessionProvider>
           <RootStack />
           <PrivacyLock />
+          {/* Dark icons on the light canvas, light icons in dark mode. */}
+          <StatusBar style="auto" />
         </SessionProvider>
       </QueryClientProvider>
     </ThemeProvider>
