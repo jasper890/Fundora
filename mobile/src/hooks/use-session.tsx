@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { Href } from 'expo-router';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { api, setUnauthorizedHandler } from '@/lib/api/client';
 import { anyOk, loginSchema, sessionSchema, type SessionInfo } from '@/lib/api/schemas';
@@ -13,8 +14,10 @@ type SessionState = {
   status: 'loading' | 'signed-out' | 'signed-in';
   user: SessionInfo | null;
   signIn: (username: string, password: string) => Promise<SignInResult>;
-  /** Start a session from tokens the server issued (invite redemption). */
-  adopt: (tokens: Tokens) => Promise<void>;
+  /** Start a session from tokens the server issued (invite redemption), then open `then`. */
+  adopt: (tokens: Tokens, then?: Href) => Promise<void>;
+  /** The screen `adopt` asked for, once; the signed-in layout opens it after it has mounted. */
+  takeLanding: () => Href | null;
   /** Re-read memberships after joining or being enabled. */
   reload: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -86,17 +89,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [loadUser],
   );
 
+  const landing = useRef<Href | null>(null);
   const adopt = useCallback(
-    async (tokens: Tokens) => {
-      await saveTokens(tokens);
-      await loadUser();
+    async (tokens: Tokens, then?: Href) => {
+      // Set before signing in: the signed-in screens can mount before this function resumes.
+      landing.current = then ?? null;
+      try {
+        await saveTokens(tokens);
+        await loadUser();
+      } catch (e) {
+        landing.current = null;
+        throw e;
+      }
     },
     [loadUser],
   );
+  const takeLanding = useCallback(() => {
+    const href = landing.current;
+    landing.current = null;
+    return href;
+  }, []);
 
   const value = useMemo(
-    () => ({ status, user, signIn, adopt, reload: loadUser, signOut }),
-    [status, user, signIn, adopt, loadUser, signOut],
+    () => ({ status, user, signIn, adopt, takeLanding, reload: loadUser, signOut }),
+    [status, user, signIn, adopt, takeLanding, loadUser, signOut],
   );
   return <SessionContext value={value}>{children}</SessionContext>;
 }

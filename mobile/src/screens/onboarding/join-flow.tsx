@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { Banner, Body, Button, Details, Field, Hero, Notice, ProjectSummary, Screen } from '@/components/ui';
 import { useSession } from '@/hooks/use-session';
@@ -21,15 +21,6 @@ export function JoinFlow({ signedIn = false }: { signedIn?: boolean }) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // A new account flips the session, which removes this signed-out screen; go on to the wallet once it has gone.
-  const next = useRef<Href | null>(null);
-  useEffect(
-    () => () => {
-      if (next.current) router.push(next.current);
-    },
-    [],
-  );
 
   const run = async (task: () => Promise<void>) => {
     setBusy(true);
@@ -76,11 +67,9 @@ export function JoinFlow({ signedIn = false }: { signedIn?: boolean }) {
       }
       const { access_token, refresh_token, expires_at } = result;
       if (!access_token || !refresh_token || !expires_at) throw new Error('Mobile sign-in is not enabled on this server.');
-      next.current = wallet;
       try {
-        await adopt({ access_token, refresh_token, expires_at });
+        await adopt({ access_token, refresh_token, expires_at }, wallet);
       } catch {
-        next.current = null;
         throw new Error('Your account was created. Sign in, then enter this code again under Account.');
       }
     });

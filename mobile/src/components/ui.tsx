@@ -96,12 +96,14 @@ export function Screen({
   const insets = useSafeAreaInsets();
   return (
     // Android draws edge to edge, so the keyboard would otherwise cover the fields and the pinned actions.
-    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: theme.background }]}>
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[styles.fill, { backgroundColor: theme.background }, !header && { paddingTop: insets.top }]}>
       <ScrollView
         style={styles.fill}
         contentInsetAdjustmentBehavior={header ? 'automatic' : 'never'}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.screen, !header && { paddingTop: insets.top + Spacing.two }]}
+        contentContainerStyle={[styles.screen, !header && { paddingTop: Spacing.two }]}
         refreshControl={
           onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={theme.accent} /> : undefined
         }>

@@ -1,10 +1,18 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
+import { useEffect } from 'react';
 
 import { useTheme } from '@/constants/theme';
+import { useSession } from '@/hooks/use-session';
 
 export default function AppLayout() {
   const theme = useTheme();
   const sheet = { presentation: 'modal', animation: 'slide_from_bottom' } as const;
+  const { takeLanding } = useSession();
+  // A just-created account continues to wallet setup; the signed-out screen that asked is already gone.
+  useEffect(() => {
+    const href = takeLanding();
+    if (href) router.push(href);
+  }, [takeLanding]);
   return (
     <Stack
       screenOptions={{
